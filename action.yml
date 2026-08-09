@@ -1,0 +1,39 @@
+name: "llms-txt-check"
+description: "Validate your site's llms.txt against what the deployed site actually serves. Fails when listed URLs stop serving content."
+author: "portdeveloper"
+branding:
+  icon: "check-circle"
+  color: "green"
+
+inputs:
+  url:
+    description: "Deployed site URL. The action fetches <url>/llms.txt (or pass the .txt URL directly)."
+    required: true
+  sample:
+    description: "Check at most this many URLs, spread across the file. Default: all."
+    required: false
+    default: ""
+  concurrency:
+    description: "Parallel requests."
+    required: false
+    default: "8"
+  timeout:
+    description: "Per-request timeout in milliseconds."
+    required: false
+    default: "15000"
+  version:
+    description: "llms-txt-check npm version to run."
+    required: false
+    default: "0.1.4"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Run llms-txt-check
+      shell: bash
+      run: |
+        ARGS=("${{ inputs.url }}" --concurrency "${{ inputs.concurrency }}" --timeout "${{ inputs.timeout }}")
+        if [ -n "${{ inputs.sample }}" ]; then
+          ARGS+=(--sample "${{ inputs.sample }}")
+        fi
+        npx -y "llms-txt-check@${{ inputs.version }}" "${ARGS[@]}"
