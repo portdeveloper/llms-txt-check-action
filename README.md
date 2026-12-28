@@ -64,7 +64,7 @@ Catch dead links or empty markdown stubs *before* deploying (zero network calls)
 | `concurrency` | `8` | Parallel requests (`url` mode) |
 | `timeout` | `15000` | Per-request timeout in ms (`url` mode) |
 | `retries` | `1` | Retries on transient network, 429, and 5xx errors (`url` mode) |
-| `version` | `v0.3.0` release tarball | `llms-txt-check` npm version or tarball URL to run |
+| `version` | `0.3.0` | `llms-txt-check` npm version or tarball URL to run |
 
 ## What it checks
 
