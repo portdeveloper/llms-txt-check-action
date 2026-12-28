@@ -41,7 +41,7 @@ inputs:
   version:
     description: "llms-txt-check npm version (e.g. 0.3.0) or git spec to run."
     required: false
-    default: "github:portdeveloper/llms-txt-check#v0.3.0"
+    default: "git+https://github.com/portdeveloper/llms-txt-check.git#v0.3.0"
 
 runs:
   using: "composite"

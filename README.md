@@ -64,7 +64,7 @@ Catch dead links or empty markdown stubs *before* deploying (zero network calls)
 | `concurrency` | `8` | Parallel requests (`url` mode) |
 | `timeout` | `15000` | Per-request timeout in ms (`url` mode) |
 | `retries` | `1` | Retries on transient network, 429, and 5xx errors (`url` mode) |
-| `version` | `github:portdeveloper/llms-txt-check#v0.3.0` | `llms-txt-check` npm version or git spec to run |
+| `version` | `git+https://github.com/portdeveloper/llms-txt-check.git#v0.3.0` | `llms-txt-check` npm version or git spec to run |
 
 ## What it checks
 
