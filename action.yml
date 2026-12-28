@@ -1,5 +1,5 @@
 name: "llms-txt-check"
-description: "Validate your site's llms.txt against what the deployed site actually serves. Fails when listed URLs stop serving content."
+description: "Validate your site's llms.txt against your built static directory (pre-deploy) or live deployed site. Fails CI when listed URLs stop serving content."
 author: "portdeveloper"
 branding:
   icon: "check-circle"
@@ -7,33 +7,89 @@ branding:
 
 inputs:
   url:
-    description: "Deployed site URL. The action fetches <url>/llms.txt (or pass the .txt URL directly)."
-    required: true
+    description: "Deployed site URL. Fetches <url>/llms.txt (or pass the .txt URL directly). Required unless `dir` is set."
+    required: false
+    default: ""
+  dir:
+    description: "Local built site directory to validate offline in PR CI (e.g. ./dist or ./build). Alternative to `url`."
+    required: false
+    default: ""
+  base-url:
+    description: "Site origin/base URL when using `dir` (auto-detected from llms.txt links if omitted)."
+    required: false
+    default: ""
+  ignore:
+    description: "Newline-separated URL prefixes to skip (e.g. authenticated API endpoints)."
+    required: false
+    default: ""
   sample:
     description: "Check at most this many URLs, spread across the file. Default: all."
     required: false
     default: ""
   concurrency:
-    description: "Parallel requests."
+    description: "Parallel requests (URL mode)."
     required: false
     default: "8"
   timeout:
-    description: "Per-request timeout in milliseconds."
+    description: "Per-request timeout in milliseconds (URL mode)."
     required: false
     default: "15000"
-  version:
-    description: "llms-txt-check npm version to run."
+  retries:
+    description: "Retries on transient network, 429, and 5xx errors (URL mode)."
     required: false
-    default: "0.1.4"
+    default: "1"
+  version:
+    description: "llms-txt-check npm version (e.g. 0.3.0) or git spec to run."
+    required: false
+    default: "github:portdeveloper/llms-txt-check#v0.3.0"
 
 runs:
   using: "composite"
   steps:
     - name: Run llms-txt-check
       shell: bash
+      env:
+        INPUT_URL: ${{ inputs.url }}
+        INPUT_DIR: ${{ inputs.dir }}
+        INPUT_BASE_URL: ${{ inputs.base-url }}
+        INPUT_IGNORE: ${{ inputs.ignore }}
+        INPUT_SAMPLE: ${{ inputs.sample }}
+        INPUT_CONCURRENCY: ${{ inputs.concurrency }}
+        INPUT_TIMEOUT: ${{ inputs.timeout }}
+        INPUT_RETRIES: ${{ inputs.retries }}
+        INPUT_VERSION: ${{ inputs.version }}
       run: |
-        ARGS=("${{ inputs.url }}" --concurrency "${{ inputs.concurrency }}" --timeout "${{ inputs.timeout }}")
-        if [ -n "${{ inputs.sample }}" ]; then
-          ARGS+=(--sample "${{ inputs.sample }}")
+        set -euo pipefail
+        ARGS=()
+        if [ -n "$INPUT_DIR" ]; then
+          ARGS+=(--dir "$INPUT_DIR")
+          if [ -n "$INPUT_BASE_URL" ]; then
+            ARGS+=(--base-url "$INPUT_BASE_URL")
+          fi
+        elif [ -n "$INPUT_URL" ]; then
+          ARGS+=("$INPUT_URL" --concurrency "$INPUT_CONCURRENCY" --timeout "$INPUT_TIMEOUT" --retries "$INPUT_RETRIES")
+          if [ -n "$INPUT_SAMPLE" ]; then
+            ARGS+=(--sample "$INPUT_SAMPLE")
+          fi
+        else
+          echo "::error::Provide either 'url' or 'dir' input to llms-txt-check-action."
+          exit 2
         fi
-        npx -y "llms-txt-check@${{ inputs.version }}" "${ARGS[@]}"
+
+        if [ -n "$INPUT_IGNORE" ]; then
+          while IFS= read -r prefix; do
+            prefix="${prefix#"${prefix%%[![:space:]]*}"}"
+            prefix="${prefix%"${prefix##*[![:space:]]}"}"
+            if [ -n "$prefix" ]; then
+              ARGS+=(--ignore "$prefix")
+            fi
+          done <<< "$INPUT_IGNORE"
+        fi
+
+        if [[ "$INPUT_VERSION" == *":"* || "$INPUT_VERSION" == *"/"* ]]; then
+          PKG="$INPUT_VERSION"
+        else
+          PKG="llms-txt-check@${INPUT_VERSION}"
+        fi
+
+        npx -y "$PKG" "${ARGS[@]}"

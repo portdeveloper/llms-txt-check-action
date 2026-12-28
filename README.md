@@ -1,10 +1,12 @@
 # llms-txt-check action
 
-Validate your site's `llms.txt` against what the deployed site actually serves, as a CI step. When a listed URL stops serving content (404, empty body, HTML shell where markdown should be), the step fails and the deploy that broke it goes red instead of shipping quietly.
+Validate your site's `llms.txt` against your built docs directory (pre-deploy PR CI) or against what the deployed site actually serves. When a listed URL stops serving content (404, empty body, HTML shell where markdown should be), the step fails instead of shipping broken AI docs quietly.
 
-Wraps [llms-txt-check](https://github.com/portdeveloper/llms-txt-check). Found 71 dead links in Drizzle ORM's llms.txt and broken files at Cursor, tRPC, and Grafana in its first week, all shipped by sites with green builds.
+Wraps [llms-txt-check](https://github.com/portdeveloper/llms-txt-check). See the live weekly scan of 74+ major docs sites at the [llms.txt scoreboard](https://portdeveloper.github.io/llms-txt-scoreboard/).
 
 ## Usage
+
+### Post-deploy or scheduled live check
 
 ```yaml
 - uses: portdeveloper/llms-txt-check-action@v1
@@ -12,7 +14,7 @@ Wraps [llms-txt-check](https://github.com/portdeveloper/llms-txt-check). Found 7
     url: https://docs.example.com
 ```
 
-Run it after your deploy step, or on a schedule to catch serving-layer breakage between deploys (host redirect rules and CDN config change without a commit):
+Run on a weekly schedule to catch serving-layer breakage between deploys (host redirect rules and CDN config changes):
 
 ```yaml
 on:
@@ -28,22 +30,48 @@ jobs:
           url: https://docs.example.com
 ```
 
+### Pre-deploy offline check in PR CI
+
+Catch dead links or empty markdown stubs *before* deploying (zero network calls):
+
+```yaml
+- uses: portdeveloper/llms-txt-check-action@v1
+  with:
+    dir: ./dist
+    base-url: https://docs.example.com
+```
+
+### Ignoring intentional auth or API endpoints
+
+```yaml
+- uses: portdeveloper/llms-txt-check-action@v1
+  with:
+    url: https://docs.example.com
+    ignore: |
+      https://docs.example.com/api/v1/private
+      https://docs.example.com/admin/
+```
+
 ## Inputs
 
 | Input | Default | Description |
 | --- | --- | --- |
-| `url` | required | Deployed site URL; the action fetches `<url>/llms.txt`, or pass the `.txt` URL directly |
-| `sample` | all | Check at most n URLs, spread evenly across the file |
-| `concurrency` | 8 | Parallel requests |
-| `timeout` | 15000 | Per-request timeout in ms |
-| `version` | 0.1.4 | llms-txt-check npm version to run |
+| `url` | — | Deployed site URL (`<url>/llms.txt` or `.txt` URL directly). Required unless `dir` is set |
+| `dir` | — | Local built site directory to validate offline (e.g. `./dist`, `./build`) |
+| `base-url` | auto | Site origin/base URL when using `dir` (auto-detected from `llms.txt` links if omitted) |
+| `ignore` | — | Newline-separated URL prefixes to skip |
+| `sample` | all | Check at most n URLs, spread evenly across the file (`url` mode) |
+| `concurrency` | `8` | Parallel requests (`url` mode) |
+| `timeout` | `15000` | Per-request timeout in ms (`url` mode) |
+| `retries` | `1` | Retries on transient network, 429, and 5xx errors (`url` mode) |
+| `version` | `github:portdeveloper/llms-txt-check#v0.3.0` | `llms-txt-check` npm version or git spec to run |
 
 ## What it checks
 
-1. `/llms.txt` exists, returns 200, and is markdown rather than an HTML app shell.
-2. The file parses against the spec, with lint warnings for structural issues (duplicates, relative URLs, missing title). Warnings never fail the build.
-3. Every listed URL is fetched against the live site. HTTP errors, empty bodies, and `.md` URLs that return HTML fail the build.
+1. `/llms.txt` exists, is non-empty, and is markdown rather than an HTML app shell.
+2. Spec lint checks (duplicate URLs, malformed links, non-HTTP schemes). Warnings never fail CI.
+3. Every listed URL actually serves real content — skips `mailto:` and intentional MCP `401`/`405`/`406` endpoints, excludes GitHub/GitLab `blob` HTML viewers, retries transient `429`/`5xx`/network hiccups, and fails on genuine `404`s, empty/near-empty bodies, and `.md` URLs serving HTML shells.
 
 ## License
 
-MIT
+MIT © [port](https://portdeveloper.github.io/)
